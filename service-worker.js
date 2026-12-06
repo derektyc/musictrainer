@@ -1,4 +1,4 @@
-const CACHE_NAME = "dt-music-trainer-v2026.10.05.3";
+const CACHE_NAME = "dt-music-trainer-v2026.12.06.1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -229,7 +229,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith("dt-music-trainer-") && k !== CACHE_NAME).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
