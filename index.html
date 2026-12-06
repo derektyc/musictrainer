@@ -303,7 +303,7 @@ body{overscroll-behavior-y:none;}
 /* ===== TABS / MP3 / LIBRARY ===== */
 #dt-video-trainer .dt-tabs {
   display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-template-columns:repeat(5,minmax(0,1fr));
   gap:8px;
   margin-bottom:18px;
   padding:6px;
@@ -606,6 +606,7 @@ body{overscroll-behavior-y:none;}
     <button class="dt-tab-button active" type="button" data-dt-tab="youtube">YouTube</button>
     <button class="dt-tab-button" type="button" data-dt-tab="mp3">MP3 Player</button>
     <button class="dt-tab-button" type="button" data-dt-tab="metronome">Metronome</button>
+    <button class="dt-tab-button" type="button" data-dt-tab="tuner">Tuner</button>
     <button class="dt-tab-button" type="button" data-dt-tab="library">Library</button>
   </div>
 
@@ -1108,6 +1109,52 @@ body{overscroll-behavior-y:none;}
       </div>
     </div>
   </div><!-- /Metronome tab -->
+
+  <div id="dt-tab-tuner" class="dt-tab-pane">
+    <style>
+      #dt-tab-tuner .tuner-card{background:#191919;border:1px solid #444;border-radius:18px;padding:24px 18px;text-align:center}
+      #dt-tab-tuner .tuner-note{font-size:clamp(64px,12vw,100px);font-weight: bold;line-height:1.15;color:#fff}
+      #dt-tab-tuner .tuner-muted{color:#aaa;font-size:13px}
+      #dt-tab-tuner .tuner-scale{display:flex;justify-content:space-between;color:#aaa;margin:24px auto 6px;max-width:600px;font-size:12px}
+      #dt-tab-tuner .tuner-meter{height:55px;position:relative;background:#262626;border-radius:12px;margin:0 auto;max-width:600px;overflow:hidden}
+      #dt-tab-tuner .tuner-ticks{position:absolute;inset:12px 4%;display:flex;justify-content:space-between;align-items:center}
+      #dt-tab-tuner .tuner-ticks i{width:2px;height:14px;background:#777}
+      #dt-tab-tuner .tuner-ticks i:nth-child(5n+1){height:28px}
+      #dt-tab-tuner .tuner-center{position:absolute;left:47%;width:6%;height:100%;background:#6bbd8420;border-left:1px solid #6bbd8450;border-right:1px solid #6bbd8450}
+      #dt-tab-tuner .tuner-needle{position:absolute;left:50%;top:5px;bottom:5px;width:5px;transform:translateX(-50%);border-radius:4px;background:#F2B66A;transition:left .09s linear;visibility:hidden}
+      #dt-tab-tuner .tuner-needle.good{background:#83d9a1;box-shadow:0 0 10px #83d9a1}
+      #dt-tab-tuner .tuner-reading{font-weight:bold;color:#F2B66A;margin:15px 0 8px;font-size:20px}
+      #dt-tab-tuner .tuner-reading.good{color:#83d9a1}
+      #dt-tab-tuner .tuner-options{margin-top:22px;border-top:1px solid #444;padding-top:14px;text-align:left}
+      #dt-tab-tuner .tuner-row{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:9px 0}
+      #dt-tab-tuner .tuner-row label{color:#aaa;font-size:12px;flex-basis:100%}
+      #dt-tab-tuner .tuner-choice{padding:10px 12px;background:#2d2d2d;border:1px solid #555;border-radius:9px;color:#eee;font-weight:bold;font-size:13px;flex:1}
+      #dt-tab-tuner .tuner-choice.active{background:#F2B66A;color:#111;border-color:#F2B66A}
+      #dt-tab-tuner .tuner-start{margin:18px auto 0;min-width:180px;padding:13px 20px;font-size:15px}
+      #dt-tab-tuner .tuner-cal{max-width:110px}
+      @media(max-width:480px){#dt-tab-tuner .tuner-card{padding:17px 10px}#dt-tab-tuner .tuner-choice{padding:9px 8px;font-size:12px}}
+    </style>
+    <div class="section">
+      <div class="section-title">TUNER</div>
+      <div class="tuner-card">
+        <div id="dt-tuner-note" class="tuner-note">—</div>
+        <div id="dt-tuner-sub" class="tuner-muted">Guitar Standard Tuning</div>
+        <div class="tuner-scale"><span>♭ Flat · −50</span><span>0</span><span>+50 · Sharp ♯</span></div>
+        <div class="tuner-meter" aria-label="Pitch deviation">
+          <div class="tuner-center"></div><div class="tuner-ticks" id="dt-tuner-ticks"></div><div class="tuner-needle" id="dt-tuner-needle"></div>
+        </div>
+        <div id="dt-tuner-reading" class="tuner-reading">Ready to tune</div>
+        <div id="dt-tuner-frequency" class="tuner-muted">— Hz</div>
+        <button id="dt-tuner-start" class="main-button tuner-start" type="button">🎙 Start Tuner</button>
+        <div class="tuner-options">
+          <div class="tuner-row" id="dt-tuner-presets"><label>TUNING PRESET</label></div>
+          <div class="tuner-row" id="dt-tuner-strings"><label>STRING TARGET</label></div>
+          <div class="tuner-row"><label for="dt-tuner-a4">REFERENCE PITCH (A4 Hz)</label><input class="tuner-cal" id="dt-tuner-a4" type="number" min="415" max="466" step="1" value="440"></div>
+        </div>
+        <div id="dt-tuner-status" class="note" role="status">Allow microphone access to tune your instrument live. Audio is processed on this device.</div>
+      </div>
+    </div>
+  </div><!-- /Tuner tab -->
 
   <div id="dt-tab-library" class="dt-tab-pane">
     <div class="section">
@@ -6228,5 +6275,74 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 
+<script>
+(function(){
+  "use strict";
+  const el=id=>document.getElementById("dt-tuner-"+id);
+  const presets={"Guitar Standard":[40,45,50,55,59,64],"Bass":[28,33,38,43],"Ukulele":[67,60,64,69],"Violin":[55,62,69,76],"Chromatic":[],"Guitar Drop D":[38,45,50,55,59,64]};
+  const names=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+  const noteName=n=>names[((n%12)+12)%12]+(Math.floor(n/12)-1);
+  let preset="Guitar Standard",target=null,ctx=null,stream=null,source=null,analyser=null,frame=0,epoch=0,running=false,pending=false,last=0,history=[];
+  const reference=()=>Math.max(415,Math.min(466,Number(el("a4").value)||440));
+  const hz=n=>reference()*Math.pow(2,(n-69)/12);
+  const ticks=el("ticks");for(let i=0;i<21;i++)ticks.appendChild(document.createElement("i"));
+  function button(text,active,action){const b=document.createElement("button");b.type="button";b.className="tuner-choice"+(active?" active":"");b.textContent=text;b.setAttribute("aria-pressed",String(active));b.addEventListener("click",action);return b;}
+  function renderChoices(){
+    const p=el("presets"),q=el("strings");p.querySelectorAll("button").forEach(b=>b.remove());q.querySelectorAll("button").forEach(b=>b.remove());
+    Object.keys(presets).forEach(k=>p.appendChild(button(k,k===preset,()=>{preset=k;target=null;history=[];renderChoices();resetReading();})));
+    q.hidden=!presets[preset].length;q.style.display=q.hidden?"none":"";
+    q.appendChild(button("Auto",target===null,()=>{target=null;history=[];renderChoices();resetReading();}));
+    presets[preset].forEach(n=>q.appendChild(button(noteName(n),target===n,()=>{target=n;history=[];renderChoices();resetReading();})));
+    el("sub").textContent=preset==="Chromatic"?"Chromatic Tuning":preset+" Tuning";
+  }
+  function resetReading(){el("note").textContent=target===null?"—":noteName(target);el("frequency").textContent="— Hz";el("reading").textContent=running?"Play a single note":"Ready to tune";el("reading").classList.remove("good");el("needle").style.visibility="hidden";el("needle").classList.remove("good");}
+  // YIN-style cumulative mean normalized difference, followed by parabolic interpolation.
+  function detect(data,sr){
+    const size=data.length,half=size>>1;let mean=0,power=0;for(let i=0;i<size;i++)mean+=data[i];mean/=size;
+    for(let i=0;i<size;i++){const v=data[i]-mean;power+=v*v;}if(Math.sqrt(power/size)<0.008)return 0;
+    const min=Math.max(2,Math.floor(sr/1500)),max=Math.min(half-1,Math.ceil(sr/27)),d=new Float32Array(max+1);let sum=0;d[0]=1;
+    for(let t=1;t<=max;t++){let v=0;for(let i=0;i<half;i++){const x=data[i]-data[i+t];v+=x*x;}sum+=v;d[t]=sum?v*t/sum:1;}
+    let t=min;while(t<max){if(d[t]<0.15){while(t<max&&d[t+1]<d[t])t++;break;}t++;}if(t>=max||d[t]>0.18)return 0;
+    const a=d[t-1],b=d[t],c=d[t+1],den=a-2*b+c;const lag=t+(den?Math.max(-0.5,Math.min(0.5,0.5*(a-c)/den)):0);
+    return sr/lag;
+  }
+  function renderPitch(f){
+    history.push(f);if(history.length>3)history.shift();const sorted=history.slice().sort((a,b)=>a-b);f=sorted[Math.floor(sorted.length/2)];
+    const midi=69+12*Math.log2(f/reference());let n=target;
+    if(n===null)n=presets[preset].length?presets[preset].reduce((a,b)=>Math.abs(b-midi)<Math.abs(a-midi)?b:a):Math.round(midi);
+    const cents=1200*Math.log2(f/hz(n)),rounded=Math.round(cents),good=Math.abs(cents)<=3;
+    el("note").textContent=noteName(n);el("frequency").textContent=f.toFixed(1)+" Hz · target "+hz(n).toFixed(1)+" Hz";
+    el("reading").textContent=good?"In tune · "+(rounded>0?"+":"")+rounded+" cents":(rounded>0?"+":"")+rounded+" cents · "+(cents<0?"Flat":"Sharp");
+    el("reading").classList.toggle("good",good);el("needle").classList.toggle("good",good);el("needle").style.visibility="visible";el("needle").style.left=(50+Math.max(-50,Math.min(50,cents))*.92)+"%";
+  }
+  function stop(message){
+    epoch++;running=false;pending=false;cancelAnimationFrame(frame);frame=0;history=[];last=0;
+    if(source){try{source.disconnect();}catch(e){}source=null;}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+    if(ctx){const old=ctx;ctx=null;old.close().catch(()=>{});}analyser=null;
+    el("start").disabled=false;el("start").textContent="🎙 Start Tuner";resetReading();el("status").textContent=message||"Microphone off. Start tuner to listen again.";
+  }
+  async function start(){
+    if(running||pending)return;const ticket=++epoch;pending=true;el("start").textContent="Cancel";el("status").textContent="Requesting microphone access…";
+    let localStream=null,localCtx=null;
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext;if(!AC||!navigator.mediaDevices?.getUserMedia)throw new Error("Microphone requires a supported browser and HTTPS.");
+      localCtx=new AC();ctx=localCtx;await localCtx.resume();if(ticket!==epoch)return;
+      localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+      if(ticket!==epoch){localStream.getTracks().forEach(t=>t.stop());return;}
+      stream=localStream;source=ctx.createMediaStreamSource(stream);analyser=ctx.createAnalyser();analyser.fftSize=8192;source.connect(analyser);
+      stream.getAudioTracks().forEach(t=>t.addEventListener("ended",()=>{if(ticket===epoch)stop("Microphone disconnected. Start again to reconnect.");}));
+      running=true;pending=false;el("start").textContent="■ Stop Tuner";el("status").textContent="Listening · play one string at a time. Microphone audio stays on this device.";resetReading();
+      const data=new Float32Array(analyser.fftSize);let lastFrame=0;
+      function loop(now){if(!running||ticket!==epoch)return;frame=requestAnimationFrame(loop);if(now-lastFrame<100)return;lastFrame=now;analyser.getFloatTimeDomainData(data);const f=detect(data,ctx.sampleRate);if(f){last=now;renderPitch(f);}else if(now-last>350){history=[];resetReading();}}
+      frame=requestAnimationFrame(loop);
+    }catch(e){if(ticket!==epoch){if(localStream)localStream.getTracks().forEach(t=>t.stop());return;}stop(e.name==="NotAllowedError"?"Microphone permission denied. Allow microphone access in browser settings, then retry.":e.name==="NotFoundError"?"No microphone found. Connect one and retry.":"Unable to start tuner: "+(e.message||e.name));}
+  }
+  el("start").addEventListener("click",()=>running||pending?stop():start());
+  el("a4").addEventListener("change",()=>{el("a4").value=reference();history=[];resetReading();});
+  new MutationObserver(()=>{if(!document.getElementById("dt-tab-tuner").classList.contains("active")&&(running||pending))stop();}).observe(document.getElementById("dt-tab-tuner"),{attributes:true,attributeFilter:["class"]});
+  window.addEventListener("pagehide",()=>{if(running||pending)stop();});
+  renderChoices();resetReading();
+})();
+</script>
 </body>
 </html>
